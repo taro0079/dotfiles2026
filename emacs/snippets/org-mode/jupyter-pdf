@@ -1,0 +1,11 @@
+# -*- mode: snippet -*-
+# name: Jupyter + PDF 出力用ヘッダ
+# key: jpdf
+# --
+#+TITLE: ${1:タイトル}
+#+OPTIONS: toc:nil
+#+LATEX_COMPILER: lualatex
+#+LATEX_HEADER: \usepackage{luatexja}
+#+PROPERTY: header-args:jupyter-python :session ${2:py} :kernel ${3:zn_addition} :exports ${4:both}
+
+$0

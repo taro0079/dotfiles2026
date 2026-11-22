@@ -57,7 +57,6 @@ if empty(glob('~/.vim/autoload/plug.vim'))
 endif
 call plug#begin()
 Plug 'taro0079/path_to_clipboard'
-Plug 'vim-denops/denops.vim'
 Plug 'ojroques/vim-oscyank'
 Plug 'wolverian/minimal',
 Plug 'tpope/vim-dadbod'

@@ -22,6 +22,12 @@
 (setq-default tab-width 4)
 (global-display-line-numbers-mode t)
 (global-auto-revert-mode 1)
+(when (display-graphic-p)
+  (set-face-attribute 'default nil :family "Monospace" :height 140)
+  (let ((jp-font (font-spec :family "Noto Sans Mono CJK JP")))
+    (set-fontset-font t 'japanese-jisx0208 jp-font)
+    (set-fontset-font t 'katakana-jisx0201 jp-font)))
+
 (let ((mono-spaced-font "Cascadia Code")
       (proportionately-spaced-font "Sans"))
   (set-face-attribute 'default nil :family mono-spaced-font :height 140)
@@ -87,7 +93,35 @@
                       (setq-local company-backends '(company-phpactor company-files))
                       ))
   :mode "\\.php\\'"
-    )
+  )
+;; emacs-zmq のプリビルド版は Emacs 32 で展開に失敗するため、repo 内で make した
+;; emacs-zmq.so を build ディレクトリにも含める。
+(use-package zmq
+  :straight (zmq :files (:defaults "Makefile" "src" "emacs-zmq.so")))
+(use-package jupyter
+  :straight t
+  :after org
+  :config
+  ;; emacs-jupyter はエラー結果の drawer を :pre-blank 無しで作るが、
+  ;; 新しい Org の org-element-drawer-interpreter は数値を前提にしているため補う。
+  (define-advice org-element-drawer-interpreter
+      (:filter-args (args) my/default-pre-blank)
+    (let ((drawer (car args)))
+      (unless (org-element-property :pre-blank drawer)
+        (org-element-put-property drawer :pre-blank 0)))
+    args)
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   '((emacs-lisp . t)
+     (python . t)
+     (jupyter . t)))
+  ;; コードブロック実行後（:async yes の結果挿入後も含む）に画像をインライン表示する。
+  (add-hook 'org-babel-after-execute-hook #'org-link-preview-refresh)
+  ;; 信頼できる言語のコードブロックは実行時の確認 (yes/no) を省略する。
+  (defun my/org-confirm-babel-evaluate (lang _body)
+    "LANG が信頼できる言語なら確認しない。"
+    (not (member lang '("jupyter-python" "python" "emacs-lisp"))))
+  (setq org-confirm-babel-evaluate #'my/org-confirm-babel-evaluate))
 (use-package ddskk
   :straight t
   :bind
@@ -323,6 +357,8 @@
   :after cape
   :ensure t
   :config
+  ;; dotfiles 管理のスニペット (dotfiles2026/emacs/snippets) も読み込む。
+  (add-to-list 'yas-snippet-dirs (expand-file-name "~/dotfiles2026/emacs/snippets"))
   (yas-global-mode 1))
 
 (use-package yasnippet-snippets
@@ -637,14 +673,20 @@ Call ORIGINAL with BASENAME on other platforms."
       (list :id id :ancestors ancestors :title title))))
 
 (defun my/wsl-copy-to-clipboard (text &rest _)
-  "TEXTをwindowsのクリップボードに送信する"
-  (let ((coding-system-for-write 'utf-16le-dos))
-    (with-temp-buffer
-      (insert text)
-      (call-process-region
-       (point-min) (point-max)
-       "/mnt/c/Windows/System32/clip.exe"
-       nil nil nil))))
+  "TEXT を Windows のクリップボードへ送る。
+GUI (WSLg) では Emacs 自身の選択も更新し、WSLg の同期に頼らず
+常に clip.exe にも渡す。kill のたびに待たされないよう非同期で実行する。"
+  (when (display-graphic-p)
+    (gui-select-text text))
+  (let* ((process-connection-type nil) ; pty ではなく pipe を使う
+         (proc (make-process
+                :name "wsl-clip"
+                :command '("/mnt/c/Windows/System32/clip.exe")
+                :connection-type 'pipe
+                :noquery t
+                :coding 'utf-16le-dos)))
+    (process-send-string proc text)
+    (process-send-eof proc)))
 (cond
  ((eq system-type 'darwin)
   (setq select-enable-clipboard t))
