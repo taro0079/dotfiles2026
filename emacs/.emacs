@@ -23,14 +23,14 @@
 (global-display-line-numbers-mode t)
 (global-auto-revert-mode 1)
 (when (display-graphic-p)
-  (set-face-attribute 'default nil :family "Monospace" :height 140)
+  (set-face-attribute 'default nil :family "Monospace" :height 120)
   (let ((jp-font (font-spec :family "Noto Sans Mono CJK JP")))
     (set-fontset-font t 'japanese-jisx0208 jp-font)
     (set-fontset-font t 'katakana-jisx0201 jp-font)))
 
 (let ((mono-spaced-font "Cascadia Code")
       (proportionately-spaced-font "Sans"))
-  (set-face-attribute 'default nil :family mono-spaced-font :height 140)
+  (set-face-attribute 'default nil :family mono-spaced-font :height 120)
   (set-face-attribute 'fixed-pitch nil :family mono-spaced-font :height 1.0)
   (set-face-attribute 'variable-pitch nil :family proportionately-spaced-font :height 1.0))
 
@@ -403,16 +403,85 @@
   (setq org-download-method 'directory)
   (setq-default org-download-image-dir "./images"
                 org-download-heading-lvl nil)
+  ;; Image size: use #+ATTR_ORG: :width N when present, otherwise 600px.
+  (setq org-image-actual-width '(600))
+  ;; Insert "#+attr_org: :width 400" above pasted images.
+  (setq org-download-image-org-width 400)
+  (setq org-startup-with-inline-images t)
+  (defun my-org-download--wsl-p ()
+    "Return non-nil when running under WSL."
+    (and (eq system-type 'gnu/linux)
+         (string-match-p "microsoft\\|WSL" operating-system-release)))
 
-  (defun my-org-download-clipboard-wayland (original &optional basename)
-    "Check Wayland clipboard capture before inserting an image.
-Call ORIGINAL with BASENAME on other platforms."
-    (if (not (and (eq system-type 'gnu/linux)
-                  (or (equal (getenv "XDG_SESSION_TYPE") "wayland")
-                      (getenv "WAYLAND_DISPLAY"))))
-        (funcall original basename)
+  (defun my-org-download--wayland-p ()
+    "Return non-nil when running under Wayland."
+    (and (eq system-type 'gnu/linux)
+         (or (equal (getenv "XDG_SESSION_TYPE") "wayland")
+             (getenv "WAYLAND_DISPLAY"))))
+
+  (defun my-org-download--insert-clipboard-image ()
+    "Insert the clipboard image (PNG, or SVG as-is) into the current unibyte buffer.
+On WSL the Windows clipboard is read via PowerShell; on Wayland via wl-paste."
+    (cond
+     ((my-org-download--wsl-p)
+      (let ((script "$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$img = Get-Clipboard -Format Image
+if ($img -eq $null) {
+  # Files copied in Explorer are a file list, not image data.
+  $f = Get-Clipboard -Format FileDropList |
+    Where-Object { $_.Extension -match '^\\.(png|jpe?g|gif|bmp|tiff?|svg)$' } |
+    Select-Object -First 1
+  if ($f -eq $null) { exit 1 }
+  if ($f.Extension -match '^\\.(svg|png)$') {
+    # PNG/SVG need no conversion; pass the file through unchanged.
+    # (System.Drawing cannot decode SVG, and re-saving an Image loaded
+    # with FromFile can fail with a GDI+ generic error.)
+    [Console]::Out.Write([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($f.FullName)))
+    exit 0
+  }
+  $img = [System.Drawing.Image]::FromFile($f.FullName)
+}
+# Copy into a fresh Bitmap; saving the original can raise a GDI+ error.
+$bmp = New-Object System.Drawing.Bitmap $img
+$ms = New-Object System.IO.MemoryStream
+$bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+[Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))"))
+        (unless (eq 0 (call-process "powershell.exe" nil '(t nil) nil
+                                    "-NoProfile" "-NonInteractive"
+                                    "-Command" script))
+          (erase-buffer))
+        ;; Base64 text is ASCII, so decoding in place is safe.
+        (when (> (buffer-size) 0)
+          (base64-decode-region (point-min) (point-max)))))
+     (t
       (unless (executable-find "wl-paste")
         (user-error "Please install wl-clipboard (wl-paste)"))
+      (let ((coding-system-for-read 'binary))
+        (unless (eq 0 (call-process "wl-paste" nil '(t nil) nil
+                                    "--type" "image/png"))
+          (erase-buffer)
+          (unless (eq 0 (call-process "wl-paste" nil '(t nil) nil
+                                      "--type" "image/svg+xml"))
+            (erase-buffer)))))))
+
+  (defun my-org-download--buffer-image-type ()
+    "Return `png' or `svg' for the image bytes in the current buffer, else nil."
+    (cond
+     ((and (>= (buffer-size) 8)
+           (equal (buffer-substring-no-properties 1 9)
+                  (unibyte-string 137 80 78 71 13 10 26 10)))
+      'png)
+     ((string-match-p "<svg[ \t\n\r>]"
+                      (buffer-substring-no-properties
+                       1 (1+ (min (buffer-size) 4096))))
+      'svg)))
+
+  (defun my-org-download-clipboard (original &optional basename)
+    "Insert the clipboard image on WSL/Wayland.
+Call ORIGINAL with BASENAME on other platforms."
+    (if (not (or (my-org-download--wsl-p) (my-org-download--wayland-p)))
+        (funcall original basename)
       ;; A private directory avoids stale screenshots and concurrent captures.
       (let* ((capture-dir (make-temp-file "org-download-" t))
              (org-download-screenshot-file
@@ -424,14 +493,14 @@ Call ORIGINAL with BASENAME on other platforms."
             (progn
               (with-temp-buffer
                 (set-buffer-multibyte nil)
-                (let* ((coding-system-for-read 'binary)
-                       (status (call-process "wl-paste" nil '(t nil) nil
-                                             "--type" "image/png")))
-                  (unless (and (eq status 0)
-                               (>= (buffer-size) 8)
-                               (equal (buffer-substring-no-properties 1 9)
-                                      (unibyte-string 137 80 78 71 13 10 26 10)))
-                    (user-error "Could not read a PNG image from the clipboard; copy an image first")))
+                (my-org-download--insert-clipboard-image)
+                (pcase (my-org-download--buffer-image-type)
+                  ('png)
+                  ('svg (setq org-download-screenshot-file
+                              (concat (file-name-sans-extension
+                                       org-download-screenshot-file)
+                                      ".svg")))
+                  (_ (user-error "Could not read a PNG/SVG image from the clipboard; copy an image first")))
                 (let ((coding-system-for-write 'binary))
                   (write-region (point-min) (point-max)
                                 org-download-screenshot-file nil 'silent)))
@@ -440,7 +509,7 @@ Call ORIGINAL with BASENAME on other platforms."
           (delete-directory capture-dir t)))))
 
   (advice-add 'org-download-clipboard :around
-              #'my-org-download-clipboard-wayland))
+              #'my-org-download-clipboard))
 
 
 (use-package majutsu
@@ -686,11 +755,33 @@ GUI (WSLg) では Emacs 自身の選択も更新し、WSLg の同期に頼らず
                 :noquery t
                 :coding 'utf-16le-dos)))
     (process-send-string proc text)
-    (process-send-eof proc)))
+    (process-send-eof proc))
+  (setq my/wsl-last-clipboard-text text))
+
+(defvar my/wsl-last-clipboard-text nil
+  "Emacs から最後にクリップボードへ送ったテキスト。")
+
+(defun my/wsl-paste-from-clipboard ()
+  "Windows のクリップボードのテキストを返す。
+pgtk の選択は WSLg で古い内容のままになることがあるので wl-paste で読む。
+CRLF の CR を除き、Emacs 自身が送ったテキストなら nil を返す。"
+  (when (executable-find "wl-paste")
+    (with-temp-buffer
+      (let ((coding-system-for-read 'utf-8))
+        (when (eq 0 (call-process "wl-paste" nil '(t nil) nil
+                                  "--no-newline" "--type" "text/plain;charset=utf-8"))
+          (let ((text (replace-regexp-in-string
+                       "\r" "" (buffer-substring-no-properties
+                                (point-min) (point-max)))))
+            (unless (or (string-empty-p text)
+                        (equal text my/wsl-last-clipboard-text))
+              (setq my/wsl-last-clipboard-text text))))))))
 (cond
  ((eq system-type 'darwin)
   (setq select-enable-clipboard t))
  ((and (eq system-type 'gnu/linux)
        (or (getenv "WSL_DISTRO_NAME")
            (getenv "WSL_INTEROP")))
-  (setq interprogram-cut-function #'my/wsl-copy-to-clipboard)))
+  (setq interprogram-cut-function #'my/wsl-copy-to-clipboard)
+  (when (getenv "WAYLAND_DISPLAY")
+    (setq interprogram-paste-function #'my/wsl-paste-from-clipboard))))

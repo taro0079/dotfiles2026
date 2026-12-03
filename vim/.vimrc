@@ -123,7 +123,7 @@ syntax enable
 filetype plugin on
 set background=dark
 set termguicolors
-colorscheme nord
+colorscheme gruvbox
 
 " list settings ---------------------- {{{1
 nnoremap <leader>lt :set list!<CR>
@@ -198,6 +198,26 @@ augroup END
 "nmap <leader>cc <leader>c_
 "vmap <leader>c <Plug>OSCYankVisual
 
+" WSL: ヤンクした内容を Windows のクリップボードへ送る --- {{{1
+" この Vim は -clipboard なので、TextYankPost で clip.exe に渡す
+" (clip.exe は UTF-16LE で渡さないと日本語が化ける)
+if executable('clip.exe')
+  function! s:YankToWinClip() abort
+    if v:event.operator !=# 'y' || index(['', '+', '*'], v:event.regname) < 0
+      return
+    endif
+    let l:text = join(v:event.regcontents, "\n")
+    if v:event.regtype ==# 'V'
+      let l:text .= "\n"
+    endif
+    call system('iconv -f utf-8 -t utf-16le | clip.exe', l:text)
+  endfunction
+  augroup WslYank
+    autocmd!
+    autocmd TextYankPost * call s:YankToWinClip()
+  augroup END
+endif
+
 " keymaps
 " vimrc setting --- {{{1
 nnoremap <silent> <leader><CR> :source ~/.vimrc<CR>
@@ -258,7 +278,22 @@ vmap <silent><Leader>hh     :<C-u>call phpactor#Hover()<CR>
 
 
 " quickrun config --- {{1
-nmap <leader>q :QuickRun<cr>
+let g:quickrun_config = get(g:, 'quickrun_config', {})
+let g:quickrun_config._ = {'runner': 'job'}   " 非同期実行
+
+" pyproject.toml がある階層（プロジェクトのルート）を探す
+function! QuickrunPyRoot() abort
+  let l:f = findfile('pyproject.toml', expand('%:p:h') . ';')
+  return empty(l:f) ? expand('%:p:h') : fnamemodify(l:f, ':p:h')
+endfunction
+
+" uv の仮想環境で、プロジェクトのルートをカレントにして実行
+let g:quickrun_config.python = {
+\ 'command': 'uv',
+\ 'exec': '%c run --directory %{QuickrunPyRoot()} python %s:p %a',
+\ }
+
+nmap <leader>q :w<CR>:QuickRun<CR>
 
 " asynccomplete settings --- {{1
 " ddcを利用するため一旦以下は無効化
