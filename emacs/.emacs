@@ -1,4 +1,12 @@
 ;; .emacs --- Emacs configuration -*- lexical-binding: t; -*-
+;; WSL: Windows 側の PATH (/mnt/c/...) は 9P 経由で非常に遅く、
+;; executable-find が見つからない場合に 1 回 0.1 秒ほどかかるため外す。
+;; Windows のコマンドは絶対パスで呼ぶこと。
+(when (getenv "WSL_DISTRO_NAME")
+  (let ((linux-only (lambda (dirs)
+                      (seq-remove (lambda (p) (string-prefix-p "/mnt/" p)) dirs))))
+    (setq exec-path (funcall linux-only exec-path))
+    (setenv "PATH" (string-join (funcall linux-only (split-string (getenv "PATH") ":")) ":"))))
 (scroll-bar-mode -1)
 (electric-pair-mode 1)
 (menu-bar-mode 1)
@@ -420,35 +428,43 @@
              (getenv "WAYLAND_DISPLAY"))))
 
   (defun my-org-download--insert-clipboard-image ()
-    "Insert the clipboard image (PNG, or SVG as-is) into the current unibyte buffer.
-On WSL the Windows clipboard is read via PowerShell; on Wayland via wl-paste."
+    "Insert the clipboard image into the current unibyte buffer, unconverted.
+On WSL the Windows clipboard is read via PowerShell; on Wayland via wl-paste.
+Encoded data (PNG, JPEG, GIF, WebP, SVG, or an image file copied in a
+file manager) is passed through byte for byte.  Only a bare bitmap, which
+has no file format, is encoded (losslessly) as PNG."
     (cond
      ((my-org-download--wsl-p)
       (let ((script "$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-$img = Get-Clipboard -Format Image
-if ($img -eq $null) {
-  # Files copied in Explorer are a file list, not image data.
-  $f = Get-Clipboard -Format FileDropList |
-    Where-Object { $_.Extension -match '^\\.(png|jpe?g|gif|bmp|tiff?|svg)$' } |
+function Out-Bytes($b) { [Console]::Out.Write([Convert]::ToBase64String($b)); exit 0 }
+$d = [System.Windows.Forms.Clipboard]::GetDataObject()
+if ($d -eq $null) { exit 1 }
+# 1. Image files copied in Explorer: pass the file through unchanged.
+if ($d.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) {
+  $f = $d.GetData([System.Windows.Forms.DataFormats]::FileDrop) |
+    Where-Object { $_ -match '\\.(png|jpe?g|gif|bmp|tiff?|webp|svg)$' } |
     Select-Object -First 1
-  if ($f -eq $null) { exit 1 }
-  if ($f.Extension -match '^\\.(svg|png)$') {
-    # PNG/SVG need no conversion; pass the file through unchanged.
-    # (System.Drawing cannot decode SVG, and re-saving an Image loaded
-    # with FromFile can fail with a GDI+ generic error.)
-    [Console]::Out.Write([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($f.FullName)))
-    exit 0
-  }
-  $img = [System.Drawing.Image]::FromFile($f.FullName)
+  if ($f) { Out-Bytes ([System.IO.File]::ReadAllBytes($f)) }
 }
-# Copy into a fresh Bitmap; saving the original can raise a GDI+ error.
-$bmp = New-Object System.Drawing.Bitmap $img
+# 2. Encoded image data placed by apps (browsers, Snipping Tool, ...).
+foreach ($fmt in 'PNG','image/png','JFIF','image/jpeg','GIF','image/gif','image/webp','image/svg+xml') {
+  if ($d.GetDataPresent($fmt)) {
+    $v = $d.GetData($fmt)
+    if ($v -is [System.IO.MemoryStream]) { Out-Bytes $v.ToArray() }
+    if ($v -is [byte[]]) { Out-Bytes $v }
+    if ($v -is [string]) { Out-Bytes ([System.Text.Encoding]::UTF8.GetBytes($v)) }
+  }
+}
+# 3. Bare bitmap only: there is no original file format, so save as PNG.
+$img = [System.Windows.Forms.Clipboard]::GetImage()
+if ($img -eq $null) { exit 1 }
 $ms = New-Object System.IO.MemoryStream
-$bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-[Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))"))
-        (unless (eq 0 (call-process "powershell.exe" nil '(t nil) nil
-                                    "-NoProfile" "-NonInteractive"
+$img.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+Out-Bytes $ms.ToArray()"))
+        (unless (eq 0 (call-process "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" nil '(t nil) nil
+                                    "-NoProfile" "-NonInteractive" "-STA"
                                     "-Command" script))
           (erase-buffer))
         ;; Base64 text is ASCII, so decoding in place is safe.
@@ -457,25 +473,30 @@ $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
      (t
       (unless (executable-find "wl-paste")
         (user-error "Please install wl-clipboard (wl-paste)"))
-      (let ((coding-system-for-read 'binary))
-        (unless (eq 0 (call-process "wl-paste" nil '(t nil) nil
-                                    "--type" "image/png"))
-          (erase-buffer)
+      ;; Take the first image type the source offers, i.e. its native one.
+      (let ((type (seq-find (lambda (ty) (string-prefix-p "image/" ty))
+                            (process-lines-ignore-status
+                             "wl-paste" "--list-types")))
+            (coding-system-for-read 'binary))
+        (when type
           (unless (eq 0 (call-process "wl-paste" nil '(t nil) nil
-                                      "--type" "image/svg+xml"))
+                                      "--type" type))
             (erase-buffer)))))))
 
   (defun my-org-download--buffer-image-type ()
-    "Return `png' or `svg' for the image bytes in the current buffer, else nil."
-    (cond
-     ((and (>= (buffer-size) 8)
-           (equal (buffer-substring-no-properties 1 9)
-                  (unibyte-string 137 80 78 71 13 10 26 10)))
-      'png)
-     ((string-match-p "<svg[ \t\n\r>]"
-                      (buffer-substring-no-properties
-                       1 (1+ (min (buffer-size) 4096))))
-      'svg)))
+    "Return the file extension for the image bytes in the current buffer, else nil."
+    (let ((head (buffer-substring-no-properties
+                 1 (1+ (min (buffer-size) 4096)))))
+      (cond
+       ((string-prefix-p (unibyte-string 137 80 78 71 13 10 26 10) head) "png")
+       ((string-prefix-p (unibyte-string 255 216 255) head) "jpg")
+       ((string-prefix-p "GIF8" head) "gif")
+       ((and (string-prefix-p "RIFF" head) (>= (length head) 12)
+             (equal (substring head 8 12) "WEBP"))
+        "webp")
+       ((string-prefix-p "BM" head) "bmp")
+       ((or (string-prefix-p "II*\0" head) (string-prefix-p "MM\0*" head)) "tiff")
+       ((string-match-p "<svg[ \t\n\r>]" head) "svg"))))
 
   (defun my-org-download-clipboard (original &optional basename)
     "Insert the clipboard image on WSL/Wayland.
@@ -494,13 +515,13 @@ Call ORIGINAL with BASENAME on other platforms."
               (with-temp-buffer
                 (set-buffer-multibyte nil)
                 (my-org-download--insert-clipboard-image)
-                (pcase (my-org-download--buffer-image-type)
-                  ('png)
-                  ('svg (setq org-download-screenshot-file
-                              (concat (file-name-sans-extension
-                                       org-download-screenshot-file)
-                                      ".svg")))
-                  (_ (user-error "Could not read a PNG/SVG image from the clipboard; copy an image first")))
+                (let ((ext (or (my-org-download--buffer-image-type)
+                               (user-error "Could not read an image from the clipboard; copy an image first"))))
+                  ;; Keep the clipboard's own format: just name the file to match.
+                  (setq org-download-screenshot-file
+                        (concat (file-name-sans-extension
+                                 org-download-screenshot-file)
+                                "." ext)))
                 (let ((coding-system-for-write 'binary))
                   (write-region (point-min) (point-max)
                                 org-download-screenshot-file nil 'silent)))
@@ -579,6 +600,52 @@ Call ORIGINAL with BASENAME on other platforms."
      ("m" "Mail" entry (file+headline org-default-notes-file "Mails")
       "* %:subject\n:PROPERTIES:\n:CREATED: %U\n:END:\nFrom: %:from\nDate: %:date\n%a\n\n%i\n%?"))))
 (put 'narrow-to-region 'disabled nil)
+
+;; インライン画像の高速化:
+;; 5712x4284 の PNG (20〜30MB) などを表示のたびに丸ごと読むと非常に重い。
+;; 原画像はそのまま残し、同じフォルダの .thumbs/ に長辺 1600px の縮小版を
+;; 作って表示だけそちらに差し替える (リンク・エクスポート・C-c C-o は原画像)。
+(defvar my/org-image-thumb-max 1600
+  "縮小版の長辺のピクセル数。")
+(defvar my/org-image-thumb-min-bytes (* 1024 1024)
+  "これより大きい画像ファイルだけ縮小版を使う。")
+
+(defun my/org-image-thumbnail (file)
+  "FILE の表示用縮小版のパスを返す。不要・作成失敗なら FILE を返す。
+縮小版が無いか原画像より古ければ ImageMagick で作り直す。"
+  (setq file (expand-file-name file))
+  (let ((thumb (expand-file-name (file-name-nondirectory file)
+                                 (expand-file-name ".thumbs" (file-name-directory file))))
+        (attrs (file-attributes file)))
+    (cond
+     ((or (file-remote-p file)
+          (null attrs)
+          ;; GIF はアニメーション、SVG はベクターなのでそのまま。
+          (not (string-match-p "\\.\\(png\\|jpe?g\\|webp\\|bmp\\|tiff?\\)\\'" (downcase file)))
+          (< (file-attribute-size attrs) my/org-image-thumb-min-bytes)
+          (not (executable-find "magick")))
+      file)
+     ((file-newer-than-file-p thumb file) thumb)
+     (t
+      (make-directory (file-name-directory thumb) t)
+      (message "縮小版を作成中: %s" (file-name-nondirectory file))
+      (let ((size (format "%dx%d>" my/org-image-thumb-max my/org-image-thumb-max)))
+        (if (eq 0 (call-process "magick" nil nil nil
+                                (concat file "[0]") "-auto-orient" "-resize" size thumb))
+            thumb
+          file))))))
+
+(defun my/org-create-inline-image-fast (orig file width)
+  "縮小版を使い、遅い ImageMagick ローダーを避けて画像を作る。"
+  (cl-letf* ((real-available (symbol-function 'image-type-available-p))
+             ((symbol-function 'image-type-available-p)
+              (lambda (type)
+                (and (not (eq type 'imagemagick))
+                     (funcall real-available type)))))
+    (funcall orig (my/org-image-thumbnail file) width)))
+
+(with-eval-after-load 'ol
+  (advice-add 'org--create-inline-image :around #'my/org-create-inline-image-fast))
 
 (use-package org-roam
   :ensure t
