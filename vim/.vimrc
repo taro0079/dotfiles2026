@@ -60,8 +60,7 @@ Plug 'taro0079/path_to_clipboard'
 Plug 'ojroques/vim-oscyank'
 Plug 'wolverian/minimal',
 Plug 'tpope/vim-dadbod'
-" 最新版は Vim 9.2 以降が必須なので、Vim 9.1 で動く v2.18 に固定
-Plug 'lervag/vimtex', { 'tag': 'v2.18' }
+Plug 'lervag/vimtex'
 Plug 'kristijanhusak/vim-dadbod-ui'
 Plug 'kristijanhusak/vim-dadbod-completion' "Optional
 Plug 'junegunn/vim-easy-align'
@@ -539,6 +538,14 @@ nnoremap <silent> <space>pq :Rg<CR>
 " easymotion config --- {{{1
 map <Leader>f <Plug>(easymotion-bd-f)
 nmap <Leader>f <Plug>(easymotion-overwin-f)
+nmap s <Plug>(easymotion-overwin-f2)
+
+map <Leader>L <Plug>(easymotion-bd-jk)
+nmap <Leader>L <Plug>(easymotion-overwin-line)
+
+map <Leader>w <Plug>(easymotion-bd-w)
+nmap <Leader>w <Plug>(easymotion-overwin-w)
+
 " pair config --- {{{1
 inoremap (; (<CR>)<C-c>O<tab><Esc>zzi
 inoremap {, { <CR> },<C-c>O<tab><Esc>zzi

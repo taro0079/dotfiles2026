@@ -12,6 +12,7 @@ return {
     "hrsh7th/nvim-cmp",
     "L3MON4D3/LuaSnip",
     "saadparwaiz1/cmp_luasnip",
+    "micangl/cmp-vimtex",
     "j-hui/fidget.nvim",
   },
 
@@ -269,6 +270,18 @@ return {
             end,
           },
         },
+      }, {
+        { name = "buffer" },
+      }),
+    })
+
+    -- vimtex の補完ソース (tex ファイルのみ)
+    cmp.setup.filetype("tex", {
+      sources = cmp.config.sources({
+        { name = "vimtex" },
+        { name = "nvim_lsp" },
+        { name = "path" },
+        { name = "luasnip" },
       }, {
         { name = "buffer" },
       }),
