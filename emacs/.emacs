@@ -1,12 +1,12 @@
 ;; .emacs --- Emacs configuration -*- lexical-binding: t; -*-
 ;; WSL: Windows 側の PATH (/mnt/c/...) は 9P 経由で非常に遅く、
-;; executable-find が見つからない場合に 1 回 0.1 秒ほどかかるため外す。
-;; Windows のコマンドは絶対パスで呼ぶこと。
+;; executable-find が見つからない場合に 1 回 0.1 秒ほどかかるため
+;; Emacs 自身が使う exec-path からだけ外す。
+;; 環境変数 PATH は残す: xdg-open (open) は PATH 上の explorer.exe で
+;; WSL を判定して呼ぶので、M-! などのシェルでは Windows のコマンドが必要。
+;; Emacs Lisp から Windows のコマンドを直接呼ぶときは絶対パスで書くこと。
 (when (getenv "WSL_DISTRO_NAME")
-  (let ((linux-only (lambda (dirs)
-                      (seq-remove (lambda (p) (string-prefix-p "/mnt/" p)) dirs))))
-    (setq exec-path (funcall linux-only exec-path))
-    (setenv "PATH" (string-join (funcall linux-only (split-string (getenv "PATH") ":")) ":"))))
+  (setq exec-path (seq-remove (lambda (p) (string-prefix-p "/mnt/" p)) exec-path)))
 (scroll-bar-mode -1)
 (electric-pair-mode 1)
 (menu-bar-mode 1)
@@ -554,6 +554,15 @@ Call ORIGINAL with BASENAME on other platforms."
   :config
   (setq org-use-sub-superscripts '{})
   (setq org-babel-python-command "python3")
+  ;; LaTeX 数式プレビュー (C-c C-x C-l) のサイズ
+  ;; straight の Org は新しい org-latex-preview を使う:
+  ;;   :zoom  = 表示サイズの倍率 (これで大きくなる)
+  ;;   :scale = 画像の解像度 (大きさは変わらない)
+  (with-eval-after-load 'org-latex-preview
+    (setq org-latex-preview-appearance-options
+          (plist-put (copy-sequence org-latex-preview-appearance-options)
+                     :zoom 1.5))
+    (setq org-latex-preview-process-default 'dvisvgm))
   (org-babel-do-load-languages
    'org-babel-load-languages
    '((python . t)
@@ -852,3 +861,44 @@ CRLF の CR を除き、Emacs 自身が送ったテキストなら nil を返す
   (setq interprogram-cut-function #'my/wsl-copy-to-clipboard)
   (when (getenv "WAYLAND_DISPLAY")
     (setq interprogram-paste-function #'my/wsl-paste-from-clipboard))))
+
+(defun my/org-roam-dailies--content (file)
+  "FILE の本文を返す。先頭のプロパティと #+ 行を除き、見出しを1段下げる。"
+  (with-temp-buffer
+    (insert-file-contents file)
+    (goto-char (point-min))
+    ;; ファイル先頭の :PROPERTIES: ... :END: を削除
+    (when (looking-at-p "[ \t]*:PROPERTIES:")
+      (when (re-search-forward "^[ \t]*:END:[ \t]*\n?" nil t)
+        (delete-region (point-min) (point))))
+    ;; 続く #+title: などのキーワード行と空行を削除
+    (while (and (not (eobp))
+                (looking-at "\\(#\\+[A-Za-z_]+:.*\\|[ \t]*\\)\n"))
+      (replace-match ""))
+    ;; 見出しを1段下げる
+    (goto-char (point-min))
+    (while (re-search-forward "^\\*+ " nil t)
+      (beginning-of-line)
+      (insert "*")
+      (forward-line 1))
+    (string-trim-right (buffer-string))))
+
+(defun my/org-roam-dailies-view-all (&optional n)
+  "デイリーノートを新しい順に連結して表示する。C-u N で最新N件だけ。"
+  (interactive "P")
+  (require 'org-roam-dailies)
+  (let* ((dir (expand-file-name org-roam-dailies-directory org-roam-directory))
+         (files (sort (directory-files dir t "\\`[^.].*\\.org\\'") #'string>))
+         (files (if n (seq-take files (prefix-numeric-value n)) files))
+         (buf (get-buffer-create "*org-roam dailies*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (org-mode)
+        (dolist (f files)
+          (insert (format "* [[file:%s][%s]]\n%s\n\n"
+                          f (file-name-base f)
+                          (my/org-roam-dailies--content f))))
+        (goto-char (point-min)))
+      (setq buffer-read-only t))
+    (pop-to-buffer buf)))

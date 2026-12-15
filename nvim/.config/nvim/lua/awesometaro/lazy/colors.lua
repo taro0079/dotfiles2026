@@ -73,14 +73,6 @@ return {
     end,
   },
   {
-    "tiesen243/vercel.nvim",
-    config = function()
-      require("vercel").setup({
-        theme = "dark",
-      })
-    end,
-  },
-  {
     "catppuccin/nvim",
     name = "catppuccin",
     priority = 1000,

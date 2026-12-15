@@ -60,7 +60,8 @@ Plug 'taro0079/path_to_clipboard'
 Plug 'ojroques/vim-oscyank'
 Plug 'wolverian/minimal',
 Plug 'tpope/vim-dadbod'
-Plug 'lervag/vimtex'
+" 最新版は Vim 9.2 以降が必須なので、Vim 9.1 で動く v2.18 に固定
+Plug 'lervag/vimtex', { 'tag': 'v2.18' }
 Plug 'kristijanhusak/vim-dadbod-ui'
 Plug 'kristijanhusak/vim-dadbod-completion' "Optional
 Plug 'junegunn/vim-easy-align'
@@ -90,7 +91,7 @@ Plug 'kana/vim-textobj-user'
 Plug 'osyo-manga/vim-textobj-blockwise'
 Plug 'dracula/vim'
 Plug 'bronson/vim-trailing-whitespace'
-Plug 'phpactor/phpactor', {'for': 'php', 'tag': '*', 'do': 'composer install --no-dev -o'}
+" Plug 'phpactor/phpactor', {'for': 'php', 'tag': '*', 'do': 'composer install --no-dev -o'}
 Plug 'vim-test/vim-test'
 Plug 'dense-analysis/ale'
 Plug 'lifepillar/vim-solarized8'
@@ -162,7 +163,10 @@ imap <c-space> <Plug>(asyncomplete_force_refresh)
 " vim lsp settings --- {{{1
 
 function! s:on_lsp_buffer_enabled() abort
-    setlocal omnifunc=lsp#complete
+    " tex では <C-x><C-o> を VimTeX の補完に残す (texlab の候補は自動ポップアップに出る)
+    if &filetype !=# 'tex'
+        setlocal omnifunc=lsp#complete
+    endif
     setlocal signcolumn=yes
     if exists('+tagfunc') | setlocal tagfunc=lsp#tagfunc | endif
 
@@ -230,28 +234,28 @@ nmap ga <Plug>(EasyAlign)
 " phpactor setting
 " autocmd FileType php setlocal omnifunc=phpactor#Complete
 " useの補完
-nmap <silent><Leader>u      :<C-u>call phpactor#UseAdd()<CR>
+" nmap <silent><Leader>u      :<C-u>call phpactor#UseAdd()<CR>
 " コンテキストメニューの起動(カーソル下のクラスやメンバに対して実行可能な選択肢を表示してくれます)
-nmap <silent><Leader>mm     :<C-u>call phpactor#ContextMenu()<CR>
+" nmap <silent><Leader>mm     :<C-u>call phpactor#ContextMenu()<CR>
 " ナビゲーションメニューの起動(クラスの参照元を列挙したり、他ファイルへのジャンプなど)
-nmap <silent><Leader>nn     :<C-u>call phpactor#Navigate()<CR>
+" nmap <silent><Leader>nn     :<C-u>call phpactor#Navigate()<CR>
 " カーソル下のクラスやメンバの定義元にジャンプ
-nmap <silent><Leader>o      :<C-u>call phpactor#GotoDefinition()<CR>
+" nmap <silent><Leader>o      :<C-u>call phpactor#GotoDefinition()<CR>
 " 編集中のクラスに対し各種の変更を加える(コンストラクタ補完、インタフェース実装など)
-nmap <silent><Leader>tt     :<C-u>call phpactor#Transform()<CR>
+" nmap <silent><Leader>tt     :<C-u>call phpactor#Transform()<CR>
 " 新しいクラスを生成する(編集中のファイルに)
-nmap <silent><Leader>cc     :<C-u>call phpactor#ClassNew()<CR>
+" nmap <silent><Leader>cc     :<C-u>call phpactor#ClassNew()<CR>
 " 選択した範囲を変数に抽出する
-nmap <silent><Leader>ee     :<C-u>call phpactor#ExtractExpression(v:false)<CR>
+" nmap <silent><Leader>ee     :<C-u>call phpactor#ExtractExpression(v:false)<CR>
 " 選択した範囲を変数に抽出する
-vmap <silent><Leader>ee     :<C-u>call phpactor#ExtractExpression(v:true)<CR>
+" vmap <silent><Leader>ee     :<C-u>call phpactor#ExtractExpression(v:true)<CR>
 " 選択した範囲を新たなメソッドとして抽出する
-vmap <silent><Leader>em     :<C-u>call phpactor#ExtractMethod()<CR>
+" vmap <silent><Leader>em     :<C-u>call phpactor#ExtractMethod()<CR>
 " split → jump
-nmap <silent><C-w><Leader>o :<C-u>call DefinitionJumpWithPhpactor()<CR>
+" nmap <silent><C-w><Leader>o :<C-u>call DefinitionJumpWithPhpactor()<CR>
 " カーソル下のクラスや変数の情報を表示する
 " 他のエディタで、マウスカーソルをおいたときに表示されるポップアップなどに相当
-vmap <silent><Leader>hh     :<C-u>call phpactor#Hover()<CR>
+" vmap <silent><Leader>hh     :<C-u>call phpactor#Hover()<CR>
 
 " vim-vsnip -- {{1
 " Expand
@@ -388,13 +392,13 @@ function ExternalCommandOutputToNewBuffer(command)
     endfor
 endfunction
 
-function! PhpUnitRunner()
-    let file = expand('%')
-    let command = printf('docker compose -f ../docker-compose.yml run --rm devcontainer symfony php bin/phpunit %s', file)
-    call ExternalCommandOutputToNewBuffer(command)
-endfunction
+" function! PhpUnitRunner()
+"     let file = expand('%')
+"     let command = printf('docker compose -f ../docker-compose.yml run --rm devcontainer symfony php bin/phpunit %s', file)
+"     call ExternalCommandOutputToNewBuffer(command)
+" endfunction
 
-command! PhpUnitRunner call PhpUnitRunner()
+" command! PhpUnitRunner call PhpUnitRunner()
 " denops setting --- {{{1
 "set runtimepath^=~/dev/denops-tutorial
 " let g:denops#debug = 1
@@ -454,8 +458,8 @@ let g:ale_fixers = {'php': ['php_cs_fixer']}
 let g:ale_linters = {
       \ 'php': ['phpstan'],
 \}
-let g:ale_php_phpstan_executable = 'phpstan'
-let g:ale_php_phpstan_level=9
+" let g:ale_php_phpstan_executable = 'phpstan'
+" let g:ale_php_phpstan_level=9
 " let g:ale_php_phpstan_configuration = ".phpstan.neon"
 let g:ale_lint_use_temporary_files = 0
 
@@ -464,17 +468,17 @@ let g:ale_set_quickfix = 0
 
 "" php actor
 " 画面を分割して定義元へのジャンプ
-function! DefinitionJumpWithPhpactor()
-    split
-    call phpactor#GotoDefinition()
-endfunction
+" function! DefinitionJumpWithPhpactor()
+"     split
+"     call phpactor#GotoDefinition()
+" endfunction
 
 let g:lsp_settings = {
 \  'typeprof': {'disabled': 1},
 \}
 " vim-test --- {{1
-let test#php#phpunit#executable = 'docker compose -f ../docker-compose.yml run
-            \ --rm php-dev symfony php bin/phpunit' " テストランナーをphpunitに変更
+" let test#php#phpunit#executable = 'docker compose -f ../docker-compose.yml run
+"             \ --rm php-dev symfony php bin/phpunit' " テストランナーをphpunitに変更
 
 
 " augroup RpstV2Setting
@@ -488,41 +492,41 @@ let test#php#phpunit#executable = 'docker compose -f ../docker-compose.yml run
 " リモートサーバーへのファイル転送ユーティリティ
 
 " 汎用的なリモート転送関数
-function! s:ToRemote(local_path, remote_path, use_mkpath) abort
-    let file_path = expand('%:p')
-    let local_expanded = expand(a:local_path)
+" function! s:ToRemote(local_path, remote_path, use_mkpath) abort
+"     let file_path = expand('%:p')
+"     let local_expanded = expand(a:local_path)
 
-    " ファイルがプロジェクトディレクトリ内にあるか確認
-    if file_path =~# '^' . escape(local_expanded, '/')
-        echo 'File is inside the project directory'
+"     " ファイルがプロジェクトディレクトリ内にあるか確認
+"     if file_path =~# '^' . escape(local_expanded, '/')
+"         echo 'File is inside the project directory'
 
-        " 相対パスを取得
-        let relative_path = substitute(file_path, '^' . escape(local_expanded, '/'), '', '')
+"         " 相対パスを取得
+"         let relative_path = substitute(file_path, '^' . escape(local_expanded, '/'), '', '')
 
-        if a:use_mkpath
-            " rsync コマンドを構築
-            let cmd = printf("rsync -aqz --no-motd --mkpath -e 'ssh -q' %s %s%s",
-                      \ shellescape(file_path),
-                      \ a:remote_path,
-                      \ relative_path)
-        else
-            let cmd = printf("rsync -aqz --no-motd -e 'ssh -q' %s %s%s",
-                      \ shellescape(file_path),
-                      \ a:remote_path,
-                      \ relative_path)
-        endif
+"         if a:use_mkpath
+"             " rsync コマンドを構築
+"             let cmd = printf("rsync -aqz --no-motd --mkpath -e 'ssh -q' %s %s%s",
+"                       \ shellescape(file_path),
+"                       \ a:remote_path,
+"                       \ relative_path)
+"         else
+"             let cmd = printf("rsync -aqz --no-motd -e 'ssh -q' %s %s%s",
+"                       \ shellescape(file_path),
+"                       \ a:remote_path,
+"                       \ relative_path)
+"         endif
 
 
-        " 非同期でコマンドを実行
-        let job = job_start([&shell, &shellcmdflag, cmd], {
-                    \ 'out_cb': function('s:OnStdout'),
-                    \ 'err_cb': function('s:OnStderr'),
-                    \ 'exit_cb': function('s:OnExit')
-                    \ })
-    else
-        echo 'File is not inside the project directory'
-    endif
-endfunction
+"         " 非同期でコマンドを実行
+"         let job = job_start([&shell, &shellcmdflag, cmd], {
+"                     \ 'out_cb': function('s:OnStdout'),
+"                     \ 'err_cb': function('s:OnStderr'),
+"                     \ 'exit_cb': function('s:OnExit')
+"                     \ })
+"     else
+"         echo 'File is not inside the project directory'
+"     endif
+" endfunction
 
 " fzf config --- {{1
 let g:fzf_vim = {}
@@ -545,6 +549,29 @@ inoremap [, [ <CR> ],<C-c>O<tab><Esc>zzi
 " move config --- {{{1
 nnoremap <C-d> <C-d>zz
 nnoremap <C-u> <C-u>zz
+
+" vimtex completion config --- {{{1
+" VimTeX の補完候補を asyncomplete の自動ポップアップに出す
+function! s:vimtex_completor(opt, ctx) abort
+    let l:matches = []
+    let l:startcol = vimtex#complete#omnifunc(1, '')
+    if l:startcol >= 0
+        let l:matches = vimtex#complete#omnifunc(0, a:ctx['typed'][l:startcol :])
+    else
+        let l:startcol = a:ctx['col'] - 1
+    endif
+    call asyncomplete#complete(a:opt['name'], a:ctx, l:startcol + 1, l:matches)
+endfunction
+
+augroup vimtex_asyncomplete
+    autocmd!
+    autocmd User asyncomplete_setup call asyncomplete#register_source({
+                \ 'name': 'vimtex',
+                \ 'allowlist': ['tex'],
+                \ 'triggers': {'tex': ['\', '{', '[', ',']},
+                \ 'completor': function('s:vimtex_completor'),
+                \ })
+augroup END
 
 " dadbod config --- {{{1
 nmap <space>db :DBUI<CR>
