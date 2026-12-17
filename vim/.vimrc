@@ -557,13 +557,27 @@ inoremap [, [ <CR> ],<C-c>O<tab><Esc>zzi
 nnoremap <C-d> <C-d>zz
 nnoremap <C-u> <C-u>zz
 
+" vimtex viewer config --- {{{1
+" WSLg (Wayland) では xdotool に依存しない zathura_simple を使う
+let g:vimtex_view_method = 'zathura_simple'
+
 " vimtex completion config --- {{{1
+" VimTeX 同梱の siunitx 候補は v2 相当で \qty などが無いため、v3 のコマンドを補う
+let s:siunitx_v3_cmds = [
+            \ 'qty', 'qtylist', 'qtyproduct', 'qtyrange', 'unit',
+            \ 'numproduct', 'complexnum', 'complexqty',
+            \ ]
+
 " VimTeX の補完候補を asyncomplete の自動ポップアップに出す
 function! s:vimtex_completor(opt, ctx) abort
     let l:matches = []
     let l:startcol = vimtex#complete#omnifunc(1, '')
     if l:startcol >= 0
         let l:matches = vimtex#complete#omnifunc(0, a:ctx['typed'][l:startcol :])
+        if a:ctx['typed'] =~# '\\\a*$' && has_key(b:vimtex.packages, 'siunitx')
+            let l:matches += map(copy(s:siunitx_v3_cmds),
+                        \ {_, x -> {'word': x, 'kind': '[cmd: siunitx] '}})
+        endif
     else
         let l:startcol = a:ctx['col'] - 1
     endif

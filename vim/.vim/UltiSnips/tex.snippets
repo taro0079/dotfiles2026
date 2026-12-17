@@ -1,0 +1,40 @@
+# siunitx v3 のコマンド
+# `qty` でも `\qty` でも展開できる (直前に \ があれば重ねて挿入しない)
+
+global !p
+def bs(snip):
+    before = vim.current.buffer[snip.snippet_start[0]][:snip.snippet_start[1]]
+    return "" if before.endswith("\\") else "\\"
+endglobal
+
+snippet qty "siunitx: 数値 + 単位" w
+`!p snip.rv = bs(snip)`qty{${1:650}}{${2:\celsius}}$0
+endsnippet
+
+snippet qtylist "siunitx: 数値の列挙 + 単位" w
+`!p snip.rv = bs(snip)`qtylist{${1:1;2;3}}{${2:\celsius}}$0
+endsnippet
+
+snippet qtyproduct "siunitx: 数値の積 + 単位" w
+`!p snip.rv = bs(snip)`qtyproduct{${1:1 x 2}}{${2:\mm}}$0
+endsnippet
+
+snippet qtyrange "siunitx: 数値の範囲 + 単位" w
+`!p snip.rv = bs(snip)`qtyrange{${1:1}}{${2:10}}{${3:\celsius}}$0
+endsnippet
+
+snippet unit "siunitx: 単位のみ" w
+`!p snip.rv = bs(snip)`unit{${1:\celsius}}$0
+endsnippet
+
+snippet numproduct "siunitx: 数値の積" w
+`!p snip.rv = bs(snip)`numproduct{${1:1 x 2}}$0
+endsnippet
+
+snippet complexnum "siunitx: 複素数" w
+`!p snip.rv = bs(snip)`complexnum{${1:1+2i}}$0
+endsnippet
+
+snippet complexqty "siunitx: 複素数 + 単位" w
+`!p snip.rv = bs(snip)`complexqty{${1:1+2i}}{${2:\ohm}}$0
+endsnippet
