@@ -9,8 +9,10 @@ return {
     dependencies = { "rafamadriz/friendly-snippets" },
 
     config = function()
-      require("luasnip.loaders.from_vscode").lazy_load({
-        path = { vim.fn.stdpath("config") .. "/lua/awesometaro/lazy/snippets" },
+      local vscode_loader = require("luasnip.loaders.from_vscode")
+      vscode_loader.lazy_load() -- runtimepath 上の friendly-snippets
+      vscode_loader.lazy_load({
+        paths = { vim.fn.stdpath("config") .. "/snippets" },
       })
       require("luasnip.loaders.from_lua").lazy_load({
         paths = { vim.fn.stdpath("config") .. "/lua/awesometaro/lazy/luasnippets" },

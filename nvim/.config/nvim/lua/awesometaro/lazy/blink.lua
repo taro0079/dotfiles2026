@@ -21,8 +21,8 @@ return {
     opts = {
       keymap = {
         preset = "default",
-        ["<Tab>"] = { "select_next", "fallback" },
-        ["<S-Tab>"] = { "select_prev", "fallback" },
+        ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "select_prev", "snippet_backward", "fallback" },
         -- 未選択なら先頭の候補を確定する
         ["<CR>"] = { "select_and_accept", "fallback" },
         ["<C-k>"] = false, -- digraph 入力を残す
