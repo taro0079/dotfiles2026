@@ -275,10 +275,34 @@ return {
       }),
     })
 
+    -- VimTeX 同梱の siunitx 候補は v2 相当で \qty などが無いため、v3 のコマンドを補う
+    cmp.register_source("siunitx_v3", {
+      complete = function(_, params, callback)
+        local vimtex = vim.b.vimtex
+        local is_cmd = params.context.cursor_before_line:match("\\%a*$")
+        if not (is_cmd and vimtex and vimtex.packages and vimtex.packages.siunitx) then
+          return callback({})
+        end
+        callback(vim.tbl_map(function(name)
+          return { label = name, kind = cmp.lsp.CompletionItemKind.Function, detail = "siunitx" }
+        end, {
+          "qty",
+          "qtylist",
+          "qtyproduct",
+          "qtyrange",
+          "unit",
+          "numproduct",
+          "complexnum",
+          "complexqty",
+        }))
+      end,
+    })
+
     -- vimtex の補完ソース (tex ファイルのみ)
     cmp.setup.filetype("tex", {
       sources = cmp.config.sources({
         { name = "vimtex" },
+        { name = "siunitx_v3" },
         { name = "nvim_lsp" },
         { name = "path" },
         { name = "luasnip" },

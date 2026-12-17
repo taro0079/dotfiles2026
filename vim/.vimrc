@@ -41,6 +41,9 @@ let g:netrw_bufsettings = 'noma nomod nu nobl nowrap ro'
 "set foldmethod=indent
 set laststatus=3
 set path+=**
+" スペルチェック (cjk: 日本語をチェック対象から外す)
+set spell
+set spelllang=en_us,cjk
 " Use English interface.
 language message C
 " set statusline=%F%m%h%w\ %<[ENC=%{&fenc!=''?&fenc:&enc}]\ [FMT=%{&ff}]\[TYPE=%Y]\ %=[POS=%l/%L(%02v)]
