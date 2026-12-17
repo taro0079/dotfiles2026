@@ -32,7 +32,7 @@ LSP setup is centralized in `lua/awesometaro/lazy/lsp.lua`:
 - Servers are auto-installed: `lua_ls`, `rust_analyzer`, `gopls`, `vtsls`, `tailwindcss`
 - Custom server configs (like `lua_ls`, `tailwindcss`) use handler overrides
 - LSP keybindings are set via `LspAttach` autocmd in `lua/awesometaro/init.lua`
-- Completion via nvim-cmp with LuaSnip for snippets
+- Completion via blink.cmp with LuaSnip for snippets
 
 ### Formatting & Linting
 

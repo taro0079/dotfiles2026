@@ -4,15 +4,7 @@ return {
     "stevearc/conform.nvim",
     "williamboman/mason.nvim",
     "williamboman/mason-lspconfig.nvim",
-    "hrsh7th/cmp-nvim-lsp",
-    "hrsh7th/cmp-buffer",
-    "hrsh7th/cmp-path",
-    "f3fora/cmp-spell",
-    "hrsh7th/cmp-cmdline",
-    "hrsh7th/nvim-cmp",
-    "L3MON4D3/LuaSnip",
-    "saadparwaiz1/cmp_luasnip",
-    "micangl/cmp-vimtex",
+    "saghen/blink.cmp",
     "j-hui/fidget.nvim",
   },
 
@@ -30,10 +22,7 @@ return {
     require("conform").setup({
       formatters_by_ft = {},
     })
-    local cmp = require("cmp")
-    local cmp_lsp = require("cmp_nvim_lsp")
-    local capabilities =
-      vim.tbl_deep_extend("force", {}, vim.lsp.protocol.make_client_capabilities(), cmp_lsp.default_capabilities())
+    local capabilities = require("blink.cmp").get_lsp_capabilities()
 
     require("fidget").setup({})
     require("mason").setup()
@@ -240,76 +229,6 @@ return {
     vim.lsp.enable("smarty_ls")
     vim.lsp.enable("test-generator")
     vim.lsp.enable("efm")
-
-    local cmp_select = { behavior = cmp.SelectBehavior.Insert }
-
-    cmp.setup({
-      snippet = {
-        expand = function(args)
-          require("luasnip").lsp_expand(args.body) -- For `luasnip` users.
-        end,
-      },
-      mapping = cmp.mapping.preset.insert({
-        ["<S-tab>"] = cmp.mapping.select_prev_item(cmp_select),
-        ["<tab>"] = cmp.mapping.select_next_item(cmp_select),
-        ["<cr>"] = cmp.mapping.confirm({ select = true }),
-        ["<C-Space>"] = cmp.mapping.complete(),
-      }),
-      sources = cmp.config.sources({
-        { name = "nvim_lsp" },
-        { name = "copilot", group_index = 2 },
-        { name = "lazydev", group_index = 0 },
-        { name = "path" },
-        { name = "luasnip" }, -- For luasnip users.
-        {
-          name = "spell",
-          option = {
-            keep_all_entries = false,
-            enable_in_context = function()
-              return true
-            end,
-          },
-        },
-      }, {
-        { name = "buffer" },
-      }),
-    })
-
-    -- VimTeX 同梱の siunitx 候補は v2 相当で \qty などが無いため、v3 のコマンドを補う
-    cmp.register_source("siunitx_v3", {
-      complete = function(_, params, callback)
-        local vimtex = vim.b.vimtex
-        local is_cmd = params.context.cursor_before_line:match("\\%a*$")
-        if not (is_cmd and vimtex and vimtex.packages and vimtex.packages.siunitx) then
-          return callback({})
-        end
-        callback(vim.tbl_map(function(name)
-          return { label = name, kind = cmp.lsp.CompletionItemKind.Function, detail = "siunitx" }
-        end, {
-          "qty",
-          "qtylist",
-          "qtyproduct",
-          "qtyrange",
-          "unit",
-          "numproduct",
-          "complexnum",
-          "complexqty",
-        }))
-      end,
-    })
-
-    -- vimtex の補完ソース (tex ファイルのみ)
-    cmp.setup.filetype("tex", {
-      sources = cmp.config.sources({
-        { name = "vimtex" },
-        { name = "siunitx_v3" },
-        { name = "nvim_lsp" },
-        { name = "path" },
-        { name = "luasnip" },
-      }, {
-        { name = "buffer" },
-      }),
-    })
 
     vim.diagnostic.config({
       -- update_in_insert = true,
