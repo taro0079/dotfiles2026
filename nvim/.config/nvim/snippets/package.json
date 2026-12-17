@@ -6,6 +6,10 @@
             {
                 "language": "php",
                 "path": "php.json"
+            },
+            {
+                "language": "tex",
+                "path": "tex.json"
             }
         ]
     }

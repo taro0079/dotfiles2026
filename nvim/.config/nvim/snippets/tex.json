@@ -1,0 +1,59 @@
+{
+	"siunitx quantity": {
+		"prefix": "qty",
+		"body": "\\qty{${1:value}}{${2:unit}}$0",
+		"description": "siunitx v3: 数値と単位"
+	},
+	"siunitx quantity range": {
+		"prefix": "qtyr",
+		"body": "\\qtyrange{${1:from}}{${2:to}}{${3:unit}}$0",
+		"description": "siunitx v3: 数値の範囲と単位"
+	},
+	"siunitx unit": {
+		"prefix": "unit",
+		"body": "\\unit{${1:unit}}$0",
+		"description": "siunitx v3: 単位のみ"
+	},
+	"figure with label": {
+		"prefix": "jfig",
+		"body": [
+			"\\begin{figure}[${1:htbp}]",
+			"\t\\centering",
+			"\t\\includegraphics[width=${2:0.8}\\linewidth]{${3:file}}",
+			"\t\\caption{${4:caption}}",
+			"\t\\label{fig:${5:label}}",
+			"\\end{figure}",
+			"$0"
+		],
+		"description": "図 (caption, label 付き)"
+	},
+	"booktabs table with label": {
+		"prefix": "jtab",
+		"body": [
+			"\\begin{table}[${1:htbp}]",
+			"\t\\centering",
+			"\t\\caption{${2:caption}}",
+			"\t\\label{tab:${3:label}}",
+			"\t\\begin{tabular}{${4:cc}}",
+			"\t\t\\toprule",
+			"\t\t${5:A} & ${6:B} \\\\\\\\",
+			"\t\t\\midrule",
+			"\t\t$0",
+			"\t\t\\bottomrule",
+			"\t\\end{tabular}",
+			"\\end{table}"
+		],
+		"description": "表 (booktabs, caption, label 付き)"
+	},
+	"equation with label": {
+		"prefix": "jeq",
+		"body": [
+			"\\begin{equation}",
+			"\t${2:expression}",
+			"\t\\label{eq:${1:label}}",
+			"\\end{equation}",
+			"$0"
+		],
+		"description": "番号付き数式 (label 付き)"
+	}
+}
