@@ -19,6 +19,10 @@ return {
     ---@module "blink.cmp"
     ---@type blink.cmp.Config
     opts = {
+      -- org-roam のノード選択画面では補完を出さない (<CR> が候補の確定に奪われるため)
+      enabled = function()
+        return vim.bo.filetype ~= "org-roam-select"
+      end,
       keymap = {
         preset = "default",
         ["<Tab>"] = { "select_next", "snippet_forward", "fallback" },
@@ -38,6 +42,7 @@ return {
         default = { "lsp", "path", "snippets", "spell", "buffer" },
         per_filetype = {
           lua = { inherit_defaults = true, "lazydev" },
+          org = { inherit_defaults = true, "orgmode" },
           tex = { "vimtex", "siunitx_v3", "lsp", "path", "snippets", "buffer" },
         },
         providers = {
@@ -45,6 +50,10 @@ return {
             name = "LazyDev",
             module = "lazydev.integrations.blink",
             score_offset = 100,
+          },
+          orgmode = {
+            name = "Orgmode",
+            module = "orgmode.org.autocompletion.blink",
           },
           spell = {
             name = "spell",

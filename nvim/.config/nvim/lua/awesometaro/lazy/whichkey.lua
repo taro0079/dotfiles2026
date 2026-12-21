@@ -10,6 +10,8 @@ return {
       { "<leader>v", group = "Lsp" },
       { "<leader>t", group = "Test" },
       { "<leader>g", group = "Git" },
+      { "<leader>o", group = "Org" },
+      { "<leader>n", group = "Org-roam" },
       { "-", group = "Php" },
     },
   },
