@@ -30,17 +30,15 @@
 (setq-default tab-width 4)
 (global-display-line-numbers-mode t)
 (global-auto-revert-mode 1)
-(when (display-graphic-p)
-  (set-face-attribute 'default nil :family "Monospace" :height 120)
-  (let ((jp-font (font-spec :family "Noto Sans Mono CJK JP")))
-    (set-fontset-font t 'japanese-jisx0208 jp-font)
-    (set-fontset-font t 'katakana-jisx0201 jp-font)))
-
-(let ((mono-spaced-font "Cascadia Code")
-      (proportionately-spaced-font "Sans"))
+;; Mint Mono は日本語グリフも持つので、日本語も同じフォントで揃える
+(let* ((mono-spaced-font "Mint Mono")
+       (proportionately-spaced-font "Sans")
+       (jp-font (font-spec :family mono-spaced-font)))
   (set-face-attribute 'default nil :family mono-spaced-font :height 120)
   (set-face-attribute 'fixed-pitch nil :family mono-spaced-font :height 1.0)
-  (set-face-attribute 'variable-pitch nil :family proportionately-spaced-font :height 1.0))
+  (set-face-attribute 'variable-pitch nil :family proportionately-spaced-font :height 1.0)
+  (dolist (charset '(japanese-jisx0208 japanese-jisx0212 katakana-jisx0201))
+    (set-fontset-font t charset jp-font)))
 
 (setq custom-file (locate-user-emacs-file "custome.el"))
 ;; sql
@@ -532,6 +530,11 @@ Call ORIGINAL with BASENAME on other platforms."
   (advice-add 'org-download-clipboard :around
               #'my-org-download-clipboard))
 
+(use-package flashtex
+  :straight (:host github :repo "vale981/flashtex.el")
+  :commands (flashtex-mode flashtex-attach)
+  ;; プレビュー中の文書の子ファイル (TeX-master 設定済み) を自動で参加させる
+  :hook (hack-local-variables . flashtex-attach))
 
 (use-package majutsu
   :straight (:host github :repo "0WD0/majutsu"))
@@ -699,7 +702,31 @@ Call ORIGINAL with BASENAME on other platforms."
   (org-roam-db-autosync-mode))
 
 (use-package flyspell
+  :init
+  (setq ispell-program-name "aspell")
+  (setq ispell-dictionary "en_US")
+  ;; C-M-i は補完に使うので flyspell に割り当てない
+  (setq flyspell-use-meta-tab nil)
+  (defun my/LaTeX-flyspell-verify ()
+    "カーソル前の単語をスペルチェックするなら non-nil。
+\\ce{} や \\SI{}{} などの化学式・単位の引数は除外する。"
+    (and (tex-mode-flyspell-verify)
+         (not (save-excursion
+                (let ((open (nth 1 (syntax-ppss))))
+                  (and open
+                       (goto-char open)
+                       (eq (char-after) ?{)
+                       (looking-back
+                        "\\\\\\(?:ce\\|si\\|SI\\|qty\\|unit\\|num\\)\\(?:\\[[^]]*\\]\\)?\\(?:{[^{}]*}\\)?"
+                        (line-beginning-position))))))))
+  (defun my/LaTeX-flyspell-setup ()
+    "LaTeX 用の除外設定をして flyspell を有効にする。"
+    (require 'tex-mode)                 ; tex-mode-flyspell-verify
+    (setq-local flyspell-generic-check-word-predicate
+                #'my/LaTeX-flyspell-verify)
+    (flyspell-mode 1))
   :hook
+  (LaTeX-mode . my/LaTeX-flyspell-setup)
   (php-ts-mode . flyspell-mode)
   (ruby-ts-mode . flyspell-mode))
 (use-package tex
@@ -723,7 +750,13 @@ Call ORIGINAL with BASENAME on other platforms."
         '((output-pdf "PDF Tools")))
   (setq TeX-view-program-list
         '(("PDF Tools" TeX-pdf-tools-sync-view)))
-  (setq-default TeX-command-default "LaTeX"))
+  (setq-default TeX-command-default "LaTeX")
+  ;; 数式中の補完候補にフォントコマンドを加える
+  (setq LaTeX-math-list
+        '((nil "mathrm" "Fonts") (nil "mathbf" "Fonts")
+          (nil "mathit" "Fonts") (nil "mathsf" "Fonts")
+          (nil "mathtt" "Fonts") (nil "mathcal" "Fonts")
+          (nil "mathbb" "Fonts"))))
 (use-package pdf-tools
   :ensure t
   :config
