@@ -1,1 +1,7 @@
 nvim/.config/nvim/lazy-lock.json
+
+# build-*.sh がソースを取得するディレクトリ (それぞれ別の git リポジトリ)
+scripts/.local/work/emacs/
+scripts/.local/work/emacs-*/
+scripts/.local/work/neovim/
+scripts/.local/work/vim/
